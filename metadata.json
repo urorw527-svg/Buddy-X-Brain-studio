@@ -1,0 +1,6 @@
+{
+  "name": "BuddyX",
+  "description": "A voice-first personal AI assistant and friend for reminders, daily plans, study flashcards, saved library, and conversations.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -12,7 +13,10 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CornerTalkingBuddy } from "@/components/CornerTalkingBuddy";
 import { Toaster } from "@/components/ui/sonner";
+import { LiveVoiceProvider } from "@/contexts/LiveVoiceContext";
 import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
@@ -44,34 +48,41 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : "Something went wrong on our end. You can try refreshing or head back home.";
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+    <main
+      role="alert"
+      className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground buddy-bg"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card/90 p-6 text-center shadow-glow backdrop-blur-xl sm:p-8">
+        <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
+        <p className="mt-2 break-words text-sm text-muted-foreground">{message}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
+            type="button"
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Go home
           </a>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -83,14 +94,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Buddy — your AI friend" },
-      { name: "description", content: "An AI best friend that chats, reminds and remembers." },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Buddy — your AI friend" },
-      { property: "og:description", content: "An AI best friend that chats, reminds and remembers." },
+      { title: "BuddyX" },
+      {
+        name: "description",
+        content:
+          "A voice-first personal AI assistant and friend for reminders, daily plans, study flashcards, saved library, and conversations.",
+      },
+      { property: "og:title", content: "BuddyX" },
+      {
+        property: "og:description",
+        content:
+          "A voice-first personal AI assistant and friend for reminders, daily plans, study flashcards, saved library, and conversations.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -113,8 +130,8 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
-        {children}
+      <body className="min-h-screen bg-background text-foreground">
+        <ErrorBoundary name="root_shell">{children}</ErrorBoundary>
         <Scripts />
       </body>
     </html>
@@ -124,6 +141,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -134,10 +153,22 @@ function RootComponent() {
   }, [router, queryClient]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster />
-    </QueryClientProvider>
+    <ErrorBoundary
+      name="root_layout"
+      resetKeys={[pathname]}
+      onReset={() => {
+        void queryClient.invalidateQueries();
+        void router.invalidate();
+      }}
+    >
+      <QueryClientProvider client={queryClient}>
+        <LiveVoiceProvider>
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+          <CornerTalkingBuddy />
+          <Toaster />
+        </LiveVoiceProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

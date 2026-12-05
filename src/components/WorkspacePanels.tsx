@@ -12,11 +12,19 @@ import { MediaPlayer } from './MediaPlayer';
 import { changeWorkspace, saveLibraryItem } from '@/lib/workspace.functions';
 import { safeMediaUrl, type WorkspaceSettings } from '@/lib/workspace';
 
+function emitTts(speaking: boolean) {
+  window.dispatchEvent(new CustomEvent('buddyx:tts', { detail: { speaking } }));
+}
+
 export function readAloud(text: string) {
   if (!('speechSynthesis' in window)) { toast.error('Reading aloud is unavailable in this browser.'); return; }
   window.speechSynthesis.cancel();
+  emitTts(false);
   const speech = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g,''));
   speech.lang = /[\u0980-\u09ff]/.test(text) ? 'bn-BD' : 'en-US';
+  speech.onstart = () => emitTts(true);
+  speech.onend = () => emitTts(false);
+  speech.onerror = () => emitTts(false);
   window.speechSynthesis.speak(speech);
 }
 export function downloadText(filename: string, content: string) {
